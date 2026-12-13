@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Welkin Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14121f;color:#fff;font:16px system-ui,sans-serif;padding:14px;max-width:560px;margin:auto}
+h1{font-size:20px;margin:6px 0 14px}.card{background:#221f33;border-radius:14px;padding:14px;margin-bottom:12px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #3a3555;background:#14121f;color:#fff;font-size:16px;margin:6px 0}
+button{padding:12px 14px;border:0;border-radius:10px;font-weight:700;font-size:15px;color:#fff;background:#3a3555;margin:4px 4px 4px 0}
+.red{background:#d63c3c}.green{background:#22a559}.gold{background:#ffd23f;color:#1a1200}
+.pill{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:800}.on{background:#22a559}.off{background:#d63c3c}
+.row{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #3a3555;padding:8px 0}.row span{overflow:hidden;text-overflow:ellipsis}
+#msg{color:#ffd23f;min-height:20px;margin:6px 0}small{color:#a9a4c4}
+</style></head><body>
+<h1>SRM Welkin - Admin</h1>
+<div class="card" id="login"><b>Password</b><input id="pw" type="password" autocomplete="current-password" placeholder="Admin password"><button class="gold" id="go">Log in</button></div>
+<div id="app" hidden>
+ <div class="card"><div>Game is <span class="pill" id="st"></span></div><p style="margin:8px 0 0">Players online: <b id="cnt">0</b> <small id="up"></small></p></div>
+ <div class="card"><b>Close / open the game</b><input id="cm" maxlength="120" placeholder="Message players will see (optional)">
+  <button class="red" id="close">CLOSE GAME (kick everyone)</button><button class="green" id="open">OPEN GAME</button></div>
+ <div class="card"><b>Announcement in chat</b><input id="say" maxlength="100" placeholder="Type message"><button class="gold" id="sayb">Send</button></div>
+ <div class="card"><b>Players</b> <button id="kall" class="red" style="float:right;margin-top:-6px">Kick all</button><div id="list"></div></div>
+</div>
+<div id="msg"></div>
+<script>
+const $=id=>document.getElementById(id);let key=sessionStorage.getItem('wk')||'',timer=0;
+async function call(a,body){try{const r=await fetch('/admin/api/'+a,{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify(body||{})});const j=await r.json();
+ if(r.status===401||r.status===429||r.status===404){$('msg').textContent=j.error||'Error';show(false);return null;}return j;}catch(e){$('msg').textContent='Cannot reach the server.';return null;}}
+function show(v){$('login').hidden=v;$('app').hidden=!v;if(!v){clearInterval(timer);}}
+function draw(s){if(!s)return;const st=$('st');st.textContent=s.locked?'CLOSED':'OPEN';st.className='pill '+(s.locked?'off':'on');$('cnt').textContent=s.count;$('up').textContent='(server up '+Math.round(s.uptime/60)+' min)';
+ const l=$('list');l.textContent='';s.players.forEach(p=>{const r=document.createElement('div');r.className='row';const n=document.createElement('span');n.textContent=p.n+(p.seat?'  [in '+p.seat+']':'');const b=document.createElement('button');b.className='red';b.textContent='Kick';b.onclick=async()=>{draw(await call('kick',{id:p.id}));};r.append(n,b);l.append(r);});
+ if(!s.players.length)l.textContent='Nobody online.';}
+async function refresh(){const s=await call('status');if(s){show(true);draw(s);}}
+$('go').onclick=async()=>{key=$('pw').value;sessionStorage.setItem('wk',key);$('msg').textContent='';await refresh();clearInterval(timer);timer=setInterval(()=>{if(!$('app').hidden)refresh();},5000);};
+$('close').onclick=async()=>{if(!confirm('Close the game and kick everyone?'))return;draw(await call('close',{message:$('cm').value}));};
+$('open').onclick=async()=>{draw(await call('open'));};
+$('kall').onclick=async()=>{if(!confirm('Kick everyone?'))return;draw(await call('kickall'));};
+$('sayb').onclick=async()=>{const t=$('say').value.trim();if(!t)return;const s=await call('say',{text:t});if(s){$('say').value='';draw(s);}};
+if(key){$('pw').value=key;$('go').click();}
+</script></body></html>
