@@ -25,5 +25,5 @@ const httpServer = http.createServer(app);
 const gameServer = new Server({
   transport: new WebSocketTransport({ server: httpServer, pingInterval: 5000, pingMaxRetries: 3, maxPayload: 16 * 1024 })
 });
-gameServer.define('campus', CampusRoom);
+gameServer.define('campus', CampusRoom).filterBy(['code']);   // Godot room codes (PUBLIC / private codes) get their own room
 gameServer.listen(port).then(() => console.log('Welkin server listening on :' + port + (process.env.ADMIN_KEY ? ' (admin panel on /admin)' : ' (admin panel OFF: set ADMIN_KEY)')));
